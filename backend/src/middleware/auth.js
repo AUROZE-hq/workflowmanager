@@ -23,7 +23,7 @@ export function signRefreshToken(user, sessionKey) {
 
 function cookieOptions(token, path) {
   const secure = process.env.COOKIE_SECURE === "true" || process.env.NODE_ENV === "production";
-  const sameSite = process.env.COOKIE_SAMESITE || (secure ? "none" : "lax");
+  const sameSite = resolveSameSite(secure);
   const payload = jwt.decode(token);
   const maxAge = payload && typeof payload === "object" && typeof payload.exp === "number"
     ? Math.max(0, payload.exp * 1000 - Date.now())
@@ -37,6 +37,12 @@ function cookieOptions(token, path) {
   };
 }
 
+function resolveSameSite(secure) {
+  const value = String(process.env.COOKIE_SAMESITE || "").trim().toLowerCase();
+  if (["lax", "strict", "none"].includes(value)) return value;
+  return secure ? "none" : "lax";
+}
+
 export function setAuthCookies(res, accessToken, refreshToken) {
   res.cookie(ACCESS_COOKIE, accessToken, cookieOptions(accessToken, "/"));
   res.cookie(REFRESH_COOKIE, refreshToken, cookieOptions(refreshToken, "/api/auth"));
@@ -48,7 +54,7 @@ export function setAccessCookie(res, token) {
 
 export function clearAuthCookies(res) {
   const secure = process.env.COOKIE_SECURE === "true" || process.env.NODE_ENV === "production";
-  const sameSite = process.env.COOKIE_SAMESITE || (secure ? "none" : "lax");
+  const sameSite = resolveSameSite(secure);
   const options = { httpOnly: true, secure, sameSite };
   res.clearCookie(ACCESS_COOKIE, { ...options, path: "/" });
   res.clearCookie(REFRESH_COOKIE, { ...options, path: "/api/auth" });
