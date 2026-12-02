@@ -127,21 +127,25 @@ Overtime is never auto-approved just because someone worked past standard hours.
 
 ## Railway
 
-Create three services:
+Deploy the application as **one Railway service** plus one PostgreSQL database:
 
-1. **PostgreSQL** (Railway plugin). Copy `DATABASE_URL`.
-2. **Backend** — root directory `backend`
-   - Variables: `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_ORIGIN` (frontend URL), `COOKIE_SECURE=true`, `COOKIE_SAMESITE=none`, `NODE_ENV=production`, `ADMIN_PASSWORD`
-   - Health check: `/health`
-   - Start command is in `backend/railway.json` (`prisma migrate deploy`, seed, then API)
-3. **Frontend** — root directory `frontend`
-   - Build: `npm run build`
-   - Variable **at build time**: `VITE_API_URL=https://<backend-host>/api`
-   - Start: `npx vite preview --host 0.0.0.0 --port $PORT`
+1. Add a Railway PostgreSQL service and make its `DATABASE_URL` available to the application service using Railway's variable reference.
+2. Create one application service from this repository. Leave the root directory set to the repository root so Railway uses the root `railway.json`.
+3. Configure these application service variables:
 
-CORS uses `FRONTEND_ORIGIN`. For a custom domain, set it to that origin.
+   ```
+   DATABASE_URL=${{Postgres.DATABASE_URL}}
+   JWT_SECRET=<long-random-secret>
+   ADMIN_PASSWORD=<strong-admin-password>
+   NODE_ENV=production
+   FRONTEND_ORIGIN=https://<your-app-domain>
+   ```
 
-Alternatively, build the frontend and let the API serve `frontend/dist` from a single Node service. Set `FRONTEND_ORIGIN` to the public API URL in that case.
+   Replace `Postgres` with the exact name of the database service in Railway. `ADMIN_USERNAME` and `ADMIN_FULL_NAME` are optional. `COOKIE_SECURE` is automatically enabled in production; same-origin hosting does not require `COOKIE_SAMESITE=none`.
+
+The root `railway.json` builds the frontend and starts the backend in the same service. At startup, the backend applies Prisma migrations, seeds the initial admin if one does not exist, and serves both the API and the built frontend. The frontend calls `/api` on the same origin; no separate frontend URL or `VITE_API_URL` is needed. Railway's generated public domain (or your custom domain) serves the whole application. The service health check is `/health`.
+
+To deploy, push the repository to the connected Git provider and trigger a Railway deployment. After the first successful deployment, sign in with `ADMIN_USERNAME` (default `admin`) and the `ADMIN_PASSWORD` you configured.
 
 ## Security notes
 
