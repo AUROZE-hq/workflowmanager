@@ -1,0 +1,421 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  EMPLOYEE
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AttendanceStatus {
+  NOT_STARTED
+  WORKING
+  ON_BREAK
+  FINISHED
+  OVERTIME
+  INCOMPLETE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum AssignmentStatus {
+  ASSIGNED
+  ONGOING
+  COMPLETED
+  PENDING_REVIEW
+  APPROVED
+  REVISION_REQUIRED
+}
+
+enum OvertimeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  MORE_INFO
+}
+
+enum SocialStatus {
+  IDEA_CREATED
+  CONTENT_CREATION
+  READY_TO_PUBLISH
+  PUBLISHED
+  ADMIN_VERIFIED
+}
+
+enum WhatsAppNotifyStatus {
+  PREPARED
+  OPENED
+  CONFIRMED
+  SENT
+  FAILED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  username     String        @unique
+  passwordHash String
+  fullName     String
+  email        String?
+  role         Role          @default(EMPLOYEE)
+  status       AccountStatus @default(ACTIVE)
+  jobTitle     String?
+  phone        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  createdById  String?
+  createdBy    User?         @relation("CreatedUsers", fields: [createdById], references: [id])
+  createdUsers User[]        @relation("CreatedUsers")
+
+  workSessions       WorkSession[]
+  breakSessions      BreakSession[]
+  attendances        DailyAttendance[]
+  overtimeRequests   OvertimeRequest[]
+  tasksCreated       Task[]                 @relation("TaskCreator")
+  assignments        TaskAssignment[]       @relation("Assignee")
+  assignedBy         TaskAssignment[]       @relation("Assigner")
+  taskStatusChanges  TaskStatusHistory[]
+  socialCreated      SocialMediaTask[]      @relation("SocialCreator")
+  socialPublished    SocialMediaTask[]      @relation("SocialPublisher")
+  socialOwned        SocialMediaTask[]      @relation("SocialAdmin")
+  socialStages       SocialMediaStage[]
+  socialVerified     SocialMediaTask[]      @relation("SocialVerifier")
+  socialWorkSessions SocialWorkSession[]
+  loginHistory       EmployeeLoginHistory[]
+  notifications      Notification[]
+  activityLogs       ActivityLog[]
+  corrections        AttendanceCorrection[]
+  overtimeReviewed   OvertimeRequest[]      @relation("OvertimeReviewer")
+  whatsappReceived   WhatsAppNotification[] @relation("WhatsAppEmployee")
+  whatsappInitiated  WhatsAppNotification[] @relation("WhatsAppAdmin")
+
+  @@index([role, status])
+  @@index([fullName])
+}
+
+model CompanySettings {
+  id                       String   @id @default("default")
+  companyName              String   @default("ROS WORKSPACE")
+  timezone                 String   @default("Asia/Colombo")
+  standardDailyHours       Decimal  @default(8) @db.Decimal(5, 2)
+  overtimeRequiresApproval Boolean  @default(true)
+  reminderMinutes          Int      @default(30)
+  updatedAt                DateTime @updatedAt
+}
+
+model WorkSession {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateKey   String
+  startTime DateTime
+  endTime   DateTime?
+  isActive  Boolean   @default(true)
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  breaks BreakSession[]
+
+  @@index([userId, dateKey])
+  @@index([userId, isActive])
+}
+
+model BreakSession {
+  id            String       @id @default(cuid())
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workSessionId String?
+  workSession   WorkSession? @relation(fields: [workSessionId], references: [id])
+  dateKey       String
+  startTime     DateTime
+  endTime       DateTime?
+  reason        String?
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([userId, dateKey])
+  @@index([userId, isActive])
+}
+
+model DailyAttendance {
+  id               String           @id @default(cuid())
+  userId           String
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateKey          String
+  firstStartTime   DateTime?
+  lastEndTime      DateTime?
+  workSessionCount Int              @default(0)
+  breakCount       Int              @default(0)
+  totalWorkMs      BigInt           @default(0)
+  totalBreakMs     BigInt           @default(0)
+  status           AttendanceStatus @default(NOT_STARTED)
+  adminVerified    Boolean          @default(false)
+  adminNotes       String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  corrections AttendanceCorrection[]
+
+  @@unique([userId, dateKey])
+  @@index([dateKey, status])
+}
+
+model AttendanceCorrection {
+  id           String          @id @default(cuid())
+  attendanceId String
+  attendance   DailyAttendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  adminId      String
+  admin        User            @relation(fields: [adminId], references: [id])
+  field        String
+  oldValue     String
+  newValue     String
+  reason       String
+  createdAt    DateTime        @default(now())
+
+  @@index([attendanceId])
+}
+
+model Task {
+  id                String       @id @default(cuid())
+  title             String
+  description       String?
+  category          String?
+  priority          TaskPriority @default(MEDIUM)
+  estimatedMinutes  Int?
+  attachments       Json?
+  createdById       String
+  createdBy         User         @relation("TaskCreator", fields: [createdById], references: [id])
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  archived          Boolean      @default(false)
+
+  assignments TaskAssignment[]
+
+  @@index([category])
+}
+
+model TaskAssignment {
+  id             String           @id @default(cuid())
+  taskId         String
+  task           Task             @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  assignedToId   String
+  assignedTo     User             @relation("Assignee", fields: [assignedToId], references: [id])
+  assignedById   String
+  assignedBy     User             @relation("Assigner", fields: [assignedById], references: [id])
+  assignmentDate String
+  deadline       DateTime?
+  instructions   String?
+  priority       TaskPriority     @default(MEDIUM)
+  status         AssignmentStatus @default(ASSIGNED)
+  completionNote String?
+  attachments    Json?
+  startedAt      DateTime?
+  submittedAt    DateTime?
+  approvedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  history          TaskStatusHistory[]
+  overtimeRequests OvertimeRequest[]
+  whatsappNotes    WhatsAppNotification[]
+
+  @@index([assignedToId, status])
+  @@index([assignmentDate])
+  @@index([deadline])
+}
+
+model TaskStatusHistory {
+  id           String           @id @default(cuid())
+  assignmentId String
+  assignment   TaskAssignment   @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User             @relation(fields: [userId], references: [id])
+  fromStatus   AssignmentStatus?
+  toStatus     AssignmentStatus
+  message      String?
+  createdAt    DateTime         @default(now())
+
+  @@index([assignmentId, createdAt])
+}
+
+model OvertimeRequest {
+  id              String         @id @default(cuid())
+  userId          String
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateKey         String
+  startTime       DateTime
+  endTime         DateTime
+  durationMs      BigInt
+  reason          String
+  workDescription String
+  taskAssignmentId String?
+  taskAssignment  TaskAssignment? @relation(fields: [taskAssignmentId], references: [id])
+  status          OvertimeStatus @default(PENDING)
+  adminComments   String?
+  reviewedById    String?
+  reviewedBy      User?          @relation("OvertimeReviewer", fields: [reviewedById], references: [id])
+  reviewedAt      DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([userId, dateKey])
+  @@index([status])
+}
+
+model SocialMediaTask {
+  id                 String       @id @default(cuid())
+  title              String
+  idea               String
+  platforms          String[]
+  creatorId          String?
+  creator            User?        @relation("SocialCreator", fields: [creatorId], references: [id])
+  publisherId        String?
+  publisher          User?        @relation("SocialPublisher", fields: [publisherId], references: [id])
+  createdById        String
+  createdBy          User         @relation("SocialAdmin", fields: [createdById], references: [id])
+  scheduledAt        DateTime?
+  driveLink          String?
+  driveLinks         Json?
+  attachments        Json?
+  requireAsset       Boolean      @default(true)
+  contentDescription String?
+  publishedUrls      Json?
+  status             SocialStatus @default(IDEA_CREATED)
+  priority           TaskPriority @default(MEDIUM)
+  creatorMessage     String?
+  publisherMessage   String?
+  adminNotes         String?
+  creatorStartedAt   DateTime?
+  creatorSubmittedAt DateTime?
+  submittedById      String?
+  publisherStartedAt DateTime?
+  publishedAt        DateTime?
+  publishedById      String?
+  verifiedAt         DateTime?
+  verifiedById       String?
+  verifiedBy         User?        @relation("SocialVerifier", fields: [verifiedById], references: [id])
+  revisionFor        String?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  stages       SocialMediaStage[]
+  workSessions SocialWorkSession[]
+
+  @@index([status, scheduledAt])
+  @@index([creatorId])
+  @@index([publisherId])
+}
+
+model SocialMediaStage {
+  id        String          @id @default(cuid())
+  taskId    String
+  task      SocialMediaTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User            @relation(fields: [userId], references: [id])
+  stage     SocialStatus
+  message   String?
+  extra     Json?
+  createdAt DateTime        @default(now())
+
+  @@index([taskId, createdAt])
+}
+
+model SocialWorkSession {
+  id         String          @id @default(cuid())
+  taskId     String
+  task       SocialMediaTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User            @relation(fields: [userId], references: [id])
+  kind       String
+  startTime  DateTime
+  endTime    DateTime?
+  isActive   Boolean         @default(true)
+  durationMs BigInt          @default(0)
+  createdAt  DateTime        @default(now())
+
+  @@index([taskId, kind])
+  @@index([userId, isActive])
+}
+
+model EmployeeLoginHistory {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  loginAt    DateTime  @default(now())
+  logoutAt   DateTime?
+  sessionKey String
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, loginAt])
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  body        String
+  type        String
+  priority    String    @default("NORMAL")
+  read        Boolean   @default(false)
+  uniqueKey   String?   @unique
+  entityType  String?
+  entityId    String?
+  taskId      String?
+  scheduledFor DateTime?
+  sentAt      DateTime  @default(now())
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, read, createdAt])
+  @@index([userId, priority])
+}
+
+model WhatsAppNotification {
+  id            String                @id @default(cuid())
+  assignmentId  String
+  assignment    TaskAssignment        @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  employeeId    String
+  employee      User                  @relation("WhatsAppEmployee", fields: [employeeId], references: [id])
+  initiatedById String
+  initiatedBy   User                  @relation("WhatsAppAdmin", fields: [initiatedById], references: [id])
+  phoneUsed     String
+  messagePreview String
+  method        String                @default("CLICK_TO_CHAT")
+  status        WhatsAppNotifyStatus  @default(PREPARED)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@index([assignmentId, createdAt])
+  @@index([employeeId])
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  entityType String?
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}

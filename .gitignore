@@ -1,0 +1,14 @@
+.pgdata
+node_modules
+dist
+build
+.env
+.env.local
+.DS_Store
+uploads
+*.log
+.vscode
+coverage
+.prisma
+backend/generated
+frontend/dist

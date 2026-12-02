@@ -1,0 +1,6 @@
+ALTER TABLE "SocialMediaTask" ADD COLUMN IF NOT EXISTS "driveLinks" JSONB;
+ALTER TABLE "SocialMediaTask" ADD COLUMN IF NOT EXISTS "attachments" JSONB;
+ALTER TABLE "SocialMediaTask" ADD COLUMN IF NOT EXISTS "requireAsset" BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE "SocialMediaTask" ADD COLUMN IF NOT EXISTS "contentDescription" TEXT;
+ALTER TABLE "SocialMediaTask" ADD COLUMN IF NOT EXISTS "submittedById" TEXT;
+ALTER TABLE "SocialMediaTask" ADD COLUMN IF NOT EXISTS "publishedById" TEXT;

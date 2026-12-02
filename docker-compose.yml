@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ros-workspace-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ros
+      POSTGRES_PASSWORD: ros
+      POSTGRES_DB: ros_workspace
+    ports:
+      - "5433:5432"
+    volumes:
+      - ros_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ros -d ros_workspace"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ros_pgdata:

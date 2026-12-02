@@ -1,0 +1,109 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #f8fafc;
+  overflow-x: hidden;
+}
+
+.card {
+  @apply bg-white rounded-2xl border border-slate-100 shadow-card;
+}
+
+.btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px];
+}
+
+.btn-primary {
+  @apply btn bg-blue-600 text-white hover:bg-blue-700;
+}
+
+.btn-secondary {
+  @apply btn bg-slate-100 text-slate-700 hover:bg-slate-200;
+}
+
+.btn-danger {
+  @apply btn bg-rose-600 text-white hover:bg-rose-700;
+}
+
+.btn-whatsapp {
+  @apply btn bg-[#25D366] text-white hover:bg-[#1ebe5d];
+}
+
+.input {
+  @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base sm:text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 min-h-[44px];
+}
+
+.label {
+  @apply mb-1.5 block text-sm font-medium text-slate-700;
+}
+
+.table-wrap {
+  @apply overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0;
+  -webkit-overflow-scrolling: touch;
+}
+
+table.data {
+  @apply w-full text-left text-sm min-w-[640px] md:min-w-0;
+}
+
+table.data th {
+  @apply px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 whitespace-nowrap;
+}
+
+table.data td {
+  @apply px-4 py-3 border-t border-slate-100 align-middle;
+}
+
+.chip-row {
+  @apply flex gap-2 overflow-x-auto pb-1 -mx-1 px-1;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chip-row > * {
+  @apply shrink-0;
+}
+
+.safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.page-title {
+  @apply text-xl sm:text-2xl font-bold tracking-tight;
+}
+
+.page-actions {
+  @apply flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3;
+}
+
+.page-actions .btn,
+.page-actions .btn-primary,
+.page-actions .btn-secondary {
+  @apply w-full sm:w-auto;
+}
+
+@keyframes bell-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.bell-urgent {
+  animation: bell-pulse 1.8s ease-in-out infinite;
+}
