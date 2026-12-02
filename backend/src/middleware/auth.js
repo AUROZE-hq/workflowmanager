@@ -21,17 +21,23 @@ export function signRefreshToken(user, sessionKey) {
   );
 }
 
-function cookieOptions(token, path) {
+function cookieSecurityOptions() {
   const secure = process.env.COOKIE_SECURE === "true" || process.env.NODE_ENV === "production";
-  const sameSite = process.env.COOKIE_SAMESITE || (secure ? "none" : "lax");
+  const configuredSameSite = process.env.COOKIE_SAMESITE?.trim().toLowerCase().replace(/^samesite=/, "");
+  const sameSite = configuredSameSite || (secure ? "none" : "lax");
+  if (!["lax", "strict", "none"].includes(sameSite)) {
+    throw new Error("COOKIE_SAMESITE must be one of: lax, strict, none.");
+  }
+  return { httpOnly: true, secure, sameSite };
+}
+
+function cookieOptions(token, path) {
   const payload = jwt.decode(token);
   const maxAge = payload && typeof payload === "object" && typeof payload.exp === "number"
     ? Math.max(0, payload.exp * 1000 - Date.now())
     : undefined;
   return {
-    httpOnly: true,
-    secure,
-    sameSite,
+    ...cookieSecurityOptions(),
     maxAge,
     path,
   };
@@ -47,9 +53,7 @@ export function setAccessCookie(res, token) {
 }
 
 export function clearAuthCookies(res) {
-  const secure = process.env.COOKIE_SECURE === "true" || process.env.NODE_ENV === "production";
-  const sameSite = process.env.COOKIE_SAMESITE || (secure ? "none" : "lax");
-  const options = { httpOnly: true, secure, sameSite };
+  const options = cookieSecurityOptions();
   res.clearCookie(ACCESS_COOKIE, { ...options, path: "/" });
   res.clearCookie(REFRESH_COOKIE, { ...options, path: "/api/auth" });
 }
