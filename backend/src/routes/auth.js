@@ -3,7 +3,16 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { asyncHandler, fail, ok } from "../lib/response.js";
-import { clearAuthCookie, requireAuth, setAuthCookie, signToken } from "../middleware/auth.js";
+import {
+  clearAuthCookies,
+  REFRESH_COOKIE,
+  requireAuth,
+  setAccessCookie,
+  setAuthCookies,
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from "../middleware/auth.js";
 import { logActivity } from "../services/activity.js";
 
 const router = Router();
@@ -24,8 +33,6 @@ router.post(
     if (user.status !== "ACTIVE") return fail(res, "This account has been deactivated.", 403);
     const match = await bcrypt.compare(parsed.data.password, user.passwordHash);
     if (!match) return fail(res, "Invalid username or password.", 401);
-    const token = signToken(user);
-    setAuthCookie(res, token);
     const sessionKey = `${user.id}-${Date.now()}`;
     await prisma.$transaction(async (tx) => {
       await tx.employeeLoginHistory.updateMany({
@@ -36,6 +43,9 @@ router.post(
         data: { userId: user.id, sessionKey },
       });
     });
+    const accessToken = signAccessToken(user);
+    const refreshToken = signRefreshToken(user, sessionKey);
+    setAuthCookies(res, accessToken, refreshToken);
     await logActivity({ userId: user.id, action: "LOGIN", entityType: "User", entityId: user.id });
     return ok(res, {
       user: {
@@ -51,6 +61,46 @@ router.post(
 );
 
 router.post(
+  "/refresh",
+  asyncHandler(async (req, res) => {
+    const token = req.cookies?.[REFRESH_COOKIE];
+    if (!token) {
+      clearAuthCookies(res);
+      return fail(res, "Session expired. Please sign in again.", 401);
+    }
+
+    let payload;
+    try {
+      payload = verifyRefreshToken(token);
+    } catch {
+      clearAuthCookies(res);
+      return fail(res, "Session expired. Please sign in again.", 401);
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, status: true, username: true, role: true },
+    });
+    if (!user || user.status !== "ACTIVE") {
+      clearAuthCookies(res);
+      return fail(res, "Session expired. Please sign in again.", 401);
+    }
+
+    const session = await prisma.employeeLoginHistory.findFirst({
+      where: { userId: user.id, sessionKey: payload.sessionKey, logoutAt: null },
+      select: { id: true },
+    });
+    if (!session) {
+      clearAuthCookies(res);
+      return fail(res, "Session expired. Please sign in again.", 401);
+    }
+
+    setAccessCookie(res, signAccessToken(user));
+    return ok(res, { message: "Session refreshed." });
+  })
+);
+
+router.post(
   "/logout",
   requireAuth,
   asyncHandler(async (req, res) => {
@@ -62,7 +112,7 @@ router.post(
       await prisma.employeeLoginHistory.update({ where: { id: open.id }, data: { logoutAt: new Date() } });
     }
     await logActivity({ userId: req.user.id, action: "LOGOUT", entityType: "User", entityId: req.user.id });
-    clearAuthCookie(res);
+    clearAuthCookies(res);
     return ok(res, { message: "Signed out." });
   })
 );

@@ -30,8 +30,12 @@ If Docker is not running, this project can use a local data folder on port 5433 
 Copy `.env.example` to `backend/.env` and `frontend/.env` if needed.
 
 ```
-DATABASE_URL=postgresql://ros:ros@localhost:5432/ros_workspace?schema=public
-JWT_SECRET=change-this-to-a-long-random-secret
+DATABASE_URL=postgresql://ros:ros@localhost:5433/ros_workspace?schema=public
+Direct_DB_URL=postgresql://ros:ros@localhost:5433/ros_workspace?schema=public
+JWT_ACCESS_SECRET=<long-random-access-secret>
+JWT_ACCESS_EXPIRES_IN=15m
+JWT_REFRESH_SECRET=<different-long-random-refresh-secret>
+JWT_REFRESH_EXPIRES_IN=7d
 FRONTEND_ORIGIN=http://localhost:5173
 COOKIE_SECURE=false
 COOKIE_SAMESITE=lax
@@ -134,14 +138,20 @@ Deploy the application as **one Railway service** plus one PostgreSQL database:
 3. Configure these application service variables:
 
    ```
-   DATABASE_URL=${{Postgres.DATABASE_URL}}
-   JWT_SECRET=<long-random-secret>
+   DATABASE_URL=<runtime PostgreSQL URL; pooled if using a pooler>
+   Direct_DB_URL=<direct, unpooled PostgreSQL URL>
+   JWT_ACCESS_SECRET=<long-random-access-secret>
+   JWT_ACCESS_EXPIRES_IN=15m
+   JWT_REFRESH_SECRET=<different-long-random-refresh-secret>
+   JWT_REFRESH_EXPIRES_IN=7d
    ADMIN_PASSWORD=<strong-admin-password>
    NODE_ENV=production
    FRONTEND_ORIGIN=https://<your-app-domain>
    ```
 
-   Replace `Postgres` with the exact name of the database service in Railway. `ADMIN_USERNAME` and `ADMIN_FULL_NAME` are optional. `COOKIE_SECURE` is automatically enabled in production; same-origin hosting does not require `COOKIE_SAMESITE=none`.
+   Set both database variables using Railway's variable references and the exact database service name. Use the pooled URL for `DATABASE_URL` if you have a pooler; use the direct, unpooled URL for `Direct_DB_URL`. If you are not using a pooler, both can use the same URL. `ADMIN_USERNAME` and `ADMIN_FULL_NAME` are optional. `COOKIE_SECURE` is automatically enabled in production; same-origin hosting does not require `COOKIE_SAMESITE=none`.
+
+The application uses `DATABASE_URL` for normal queries. Prisma migrations and the initial seed use `Direct_DB_URL`, which must be reachable directly (not through a transaction pooler).
 
 The root `railway.json` builds the frontend and starts the backend in the same service. At startup, the backend applies Prisma migrations, seeds the initial admin if one does not exist, and serves both the API and the built frontend. The frontend calls `/api` on the same origin; no separate frontend URL or `VITE_API_URL` is needed. Railway's generated public domain (or your custom domain) serves the whole application. The service health check is `/health`.
 

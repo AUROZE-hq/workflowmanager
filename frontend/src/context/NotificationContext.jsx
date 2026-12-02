@@ -35,6 +35,23 @@ export function NotificationProvider({ children }) {
       ? String(import.meta.env.VITE_API_URL).replace(/\/api\/?$/, "")
       : window.location.origin;
     const socket = io(url, { withCredentials: true, transports: ["websocket", "polling"] });
+    let refreshingSession = false;
+    socket.on("connect_error", async (error) => {
+      if (error.message !== "unauthorized" || refreshingSession) return;
+      refreshingSession = true;
+      try {
+        await api.post("/auth/refresh");
+        socket.connect();
+      } catch (refreshError) {
+        if (refreshError.response?.status === 401) {
+          if (!window.location.pathname.startsWith("/login")) window.location.href = "/login";
+        } else {
+          console.error("Unable to refresh notification socket session.", refreshError);
+        }
+      } finally {
+        refreshingSession = false;
+      }
+    });
     socket.on("notification:new", (notification) => {
       if (!notification || notification.userId !== user.id) return;
       if (notification.read) return;

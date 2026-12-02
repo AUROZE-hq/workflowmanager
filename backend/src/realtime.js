@@ -1,14 +1,13 @@
-import jwt from "jsonwebtoken";
 import { prisma } from "./lib/prisma.js";
+import { ACCESS_COOKIE, verifyAccessToken } from "./middleware/auth.js";
 
-const COOKIE = process.env.COOKIE_NAME || "ros_workspace_token";
 let ioRef = null;
 
 function tokenFromHandshake(handshake) {
   const raw = handshake.headers?.cookie || "";
-  const hit = raw.split(";").map((s) => s.trim()).find((p) => p.startsWith(`${COOKIE}=`));
+  const hit = raw.split(";").map((s) => s.trim()).find((p) => p.startsWith(`${ACCESS_COOKIE}=`));
   if (!hit) return null;
-  return decodeURIComponent(hit.slice(COOKIE.length + 1));
+  return decodeURIComponent(hit.slice(ACCESS_COOKIE.length + 1));
 }
 
 export function attachRealtime(io) {
@@ -17,7 +16,7 @@ export function attachRealtime(io) {
     try {
       const token = tokenFromHandshake(socket.handshake);
       if (!token) return next(new Error("unauthorized"));
-      const payload = jwt.verify(token, process.env.JWT_SECRET);
+      const payload = verifyAccessToken(token);
       const user = await prisma.user.findUnique({
         where: { id: payload.sub },
         select: { id: true, status: true },

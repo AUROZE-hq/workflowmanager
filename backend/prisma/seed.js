@@ -2,7 +2,11 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient(
+  process.env.Direct_DB_URL
+    ? { datasources: { db: { url: process.env.Direct_DB_URL } } }
+    : {}
+);
 
 async function main() {
   if (process.env.NODE_ENV === "production" && !process.env.ADMIN_PASSWORD) {

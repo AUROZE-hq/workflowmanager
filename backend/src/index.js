@@ -31,6 +31,13 @@ const app = express();
 const PORT = process.env.PORT || 4000;
 const origin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
 
+for (const secretName of ["JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET"]) {
+  if (!process.env[secretName]) throw new Error(`${secretName} must be configured.`);
+}
+if (process.env.JWT_ACCESS_SECRET === process.env.JWT_REFRESH_SECRET) {
+  throw new Error("JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different.");
+}
+
 app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(
