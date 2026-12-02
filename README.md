@@ -43,6 +43,7 @@ ADMIN_USERNAME=admin
 ADMIN_PASSWORD=Admin@12345
 ```
 
+
 Frontend (optional, default proxies `/api` in development):
 
 ```
