@@ -139,8 +139,8 @@ export default function Users() {
         <Modal title="Create user" onClose={() => setOpen(false)}>
           <form className="space-y-3" onSubmit={create}>
             <input className="input" placeholder="Full name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} required />
-            <input className="input" placeholder="Username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
-            <input className="input" type="password" placeholder="Password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
+            <input className="input" placeholder="Username (letters, numbers, . _ -)" pattern="[a-zA-Z0-9._-]{3,40}" title="3-40 characters: letters, numbers, dots, underscores, hyphens. No spaces." value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
+            <input className="input" type="password" placeholder="Password (min 8 characters)" minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
             <input className="input" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             <input className="input" placeholder="Job title" value={form.jobTitle} onChange={(e) => setForm({ ...form, jobTitle: e.target.value })} />
             <div>

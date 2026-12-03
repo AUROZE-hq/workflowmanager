@@ -75,8 +75,16 @@ router.post(
   asyncHandler(async (req, res) => {
     const parsed = createSchema.safeParse(req.body);
     if (!parsed.success) {
-      const phoneIssue = parsed.error.issues.find((i) => i.path[0] === "phone");
-      return fail(res, phoneIssue?.message || "Please provide a valid username, full name, password and WhatsApp number.");
+      const labels = {
+        username: "Username must be 3-40 characters using only letters, numbers, dots, underscores or hyphens (no spaces).",
+        password: "Password must be at least 8 characters.",
+        fullName: "Full name must be at least 2 characters.",
+        email: "Enter a valid email address or leave it blank.",
+        role: "Role must be ADMIN or EMPLOYEE.",
+      };
+      const issue = parsed.error.issues[0];
+      const key = issue?.path[0];
+      return fail(res, key === "phone" ? issue.message : labels[key] || "Please check the user details and try again.");
     }
     const exists = await prisma.user.findUnique({ where: { username: parsed.data.username } });
     if (exists) return fail(res, "That username is already taken.");
